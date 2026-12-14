@@ -104,6 +104,13 @@ def main() -> int:
         print("缺少 GITHUB_PAT 环境变量，未执行任何网络操作。")
         return 2
     collect()
+    only = set(sys.argv[1:])
+    if only:
+        FILES[:] = [(local, remote) for local, remote in FILES if remote in only]
+        missing = only - {remote for _, remote in FILES}
+        if missing:
+            print(f"未知路径：{', '.join(sorted(missing))}")
+            return 2
     print(f"待发布文件：{len(FILES)} 个；目标仓库：{OWNER}/{REPO}")
 
     status, body = request("GET", f"{API}/repos/{OWNER}/{REPO}")
