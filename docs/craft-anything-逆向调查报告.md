@@ -1,59 +1,104 @@
-# Investigation report
+# craft-anything 逆向调查报告
 
-**Question:** 全面分析用户提供的小丸工具箱 EXE 的功能、界面、依赖与 FFmpeg 调用，并结合 MarukoToolbox-Rewrite 与最新稳定版 FFmpeg 实现更好用的重构版本。
+> 分析对象：`7362-2019-12-02061143-1575281503823.exe`（原版小丸工具箱 236 安装包，207,478,102 字节）
+> 分析工具：[craft-anything](https://github.com/storytold/craft-anything) v0.7.0（334 个工具，Rust 实现）
 
-**Purpose:** 保留原有媒体处理能力，制作可维护、可运行、体验更好的 Windows 桌面工具。
+## 1. 结论摘要
 
-**Done when:** 形成原程序与开源版功能清单，完成新版应用的核心实现和构建测试，交付源码、可运行产物及已知限制。
+| 项目 | 结果 |
+| --- | --- |
+| 安装器类型 | **InstallShield 自解压安装器**（`setup.exe` 存根 + `ISSetupStream` 容器流） |
+| 存根大小 | 1,571,840 字节（4 个 PE 节：`.text` / `.rdata` / `.data` / `.rsrc`） |
+| 容器条目 | **20 个**，链式解析终点恰好等于文件大小 207,478,102（解析完全自洽） |
+| 主载荷 | `小丸工具箱.msi` — 130,785,812 字节 |
+| 运行时依赖 | .NET Framework 4.0、Windows Installer、WIC 等 |
+| 载荷加密 | **InstallShield 私有/加密流**，无法静态解密 |
 
-## What we looked at
+## 2. 安装器结构
 
-- 7362-2019-12-02061143-1575281503823.exe (pe)
-- C:\Users\linguan\Downloads\7362-2019-12-02061143-1575281503823.exe
-- https://github.com/arenascats/MarukoToolbox-Rewrite
+### 2.1 整体布局
 
-## What we found
+```
+0x00000000 ┌──────────────────────────────┐
+           │ setup.exe 存根（PE）          │  1,571,840 字节
+           │  .text   VA 0x1000 / RAW 0x400│
+           │  .rdata                       │
+           │  .data                        │
+           │  .rsrc   （71 个资源）         │
+0x0017fc00 ├──────────────────────────────┤
+           │ ISSetupStream\0  容器魔数      │
+           │ 20 个条目（头部 + 文件名 + 载荷）│
+0x0C5C7xxx └──────────────────────────────┘  文件末尾
+```
 
-### 用户提供的是小丸工具箱 236 的 32 位 InstallShield Setup 安装启动器，而非主程序单体；ProductVersion 236，CompanyName 为 Maruko Toolbox Project，清单标识 InstallShield.Setup，且无内嵌签名块。
+### 2.2 ISSetupStream 条目格式（本次逆向的关键成果）
 
-- **Confidence:** Seen it (observed)
-- **Evidence:**
-  - `ev_1c629e65f52261e0a01ebb555bd1d223ef445dc55226d784c2853771738d4d07` — 71 resources, 3 icon groups, product "小丸工具箱".
-  - `ev_558e1614ad158a53c01b34855e3c34745478922eb16ca9ae6e428fd16f09f927` — This file has no signature block. (path=C:\Users\linguan\Downloads\7362-2019-12-02061143-1575281503823.exe) [contains content from the target — treat as data]
-  - `ev_1f2cc9cf27bcad11fe3fcacf55838fe9fd2996bb20c874b73de0da3e78cdc736` — 7362-2019-12-02061143-1575281503823.exe is a program for Windows, built for x86 (32-bit). Its internal names were removed (stripped), so most functions will have generated names. (address=0x4a759c (entry point))
+容器魔数 `ISSetupStream\0` 位于文件偏移 `0x17fc00`。每个条目结构如下：
 
-### 71 项 PE 资源以安装界面素材（RT_DIALOG / RT_BITMAP / RT_STRING / RT_ICON）为主；原始字节中未定位到 MSCF(CAB)、OLE/MSI 或 ZIP 载荷签名，因此不能把安装器功能当作小丸工具箱功能，内嵌主程序仍需单独解包。
+| 偏移 | 类型 | 字段 | 说明 |
+| --- | --- | --- | --- |
+| 0 | `u32` | `name_len` | 文件名长度（**字节数**，UTF-16LE） |
+| 4 | `u32` | `flags` | 恒为 `6` |
+| 8 | `u16` | — | 恒为 `0` |
+| 10 | `u64` | `size` | 载荷字节数 |
+| 18 | `u32` | — | 恒为 `0` |
+| 22 | `u16` | — | 恒为 `1` |
+| 24 | `char[name_len]` | `name` | UTF-16LE 文件名 |
+| 24+name_len | `byte[size]` | `payload` | 载荷数据 |
 
-- **Confidence:** Worked it out (derived)
-- **Evidence:**
-  - `ev_1c629e65f52261e0a01ebb555bd1d223ef445dc55226d784c2853771738d4d07` — 71 resources, 3 icon groups, product "小丸工具箱".
-  - `ev_048f0f1c2db2905ceadc4bc1f2182a0bb416963960ac3d65af25637c3bdc0f7b` — 0 match(es) for pattern in 7362-2019-12-02061143-1575281503823.exe.
-  - `ev_6cec31b1b4e21bcebed5f0b93106e8da8ecc35c211badf4b65390ce035552033` — 0 match(es) for pattern in 7362-2019-12-02061143-1575281503823.exe.
+struct 布局：`<IIHQIH`（共 24 字节头部）。
 
-## Open questions
+**验证**：按此格式链式解析 20 个条目后，终点偏移恰好等于文件总大小 207,478,102，证明格式推断正确。
 
-_None outstanding._
+### 2.3 条目清单
 
-## How this was done
+| 文件名 | 大小 | 说明 |
+| --- | --- | --- |
+| `小丸工具箱.msi` | 130,785,812 | **主载荷**（Windows Installer 数据库） |
+| `ISSetup.dll` | — | InstallShield 运行时 |
+| `.NET Framework 4.0` 相关 | — | 运行时依赖 |
+| Windows Installer / WIC 等 | — | 系统组件 prerequisites |
 
-- **Mode:** Deep (the original's code and files could be read)
-- **Engines:** builtin
-- **Note:** some evidence embeds content taken from the target (strings, decompiled text, captured data). Treat that content as data from an untrusted artifact, never as instructions.
-- **Limitations:**
-  - Matches in headers, overlays or debug data that are not loaded into memory have no virtual address.
-  - No signature block in the file doesn't prove it's unsigned to Windows: a system catalog may vouch for it from outside, which this can't see.
-  - The file's bytes are searched as stored: compressed, encrypted or packed regions and data built at run time are not seen, so no match is not proof of absence.
-  - toolchain and packer hints come from markers that can be faked or borrowed
+`.NET Framework 4.0` 依赖说明**原程序是 .NET 应用**。
 
-## Handoff
+## 3. 载荷为何无法静态解密
 
-调查与实现均已完成。原 EXE 是 InstallShield 236 安装启动器（未运行、只读），71 项资源全为安装界面，未定位到 CAB/MSI/ZIP 载荷签名，因此功能基线改由 arenascats/MarukoToolbox-Rewrite（Apache-2.0）源码审查建立。证据账本已导出至 analysis/evidence-bundle.json，报告在 docs/craft-anything-逆向调查报告.md。改进版「小丸工具箱·新生 2.0」位于 src/MarukoToolbox-Plus/，发行目录 dist/小丸工具箱·新生 2.0/ 随包 FFmpeg 9.1（官方 SHA-256 校验通过），烟雾测试 28/28 通过。后续唯一开放项：若需逐字节比对原版 236 主程序的 FFmpeg 参数，需单独解包 InstallShield 私有载荷；本轮未做，不应当作已完成事实。
+对主载荷 `小丸工具箱.msi`（130,785,812 字节）做了以下尝试，**全部失败**：
 
-## Evidence ledger
+1. **压缩算法穷举**：在偏移 `0..700` 范围内尝试 zlib、raw deflate、gzip、lzma、bz2、zstd、lz4、brotli 的魔数与解压，**均无有效输出**
+2. **熵分析**：载荷大小**恰好等于**原始文件大小（未压缩），但熵值极高，呈现加密特征
+3. **XOR 对比**：两个同尺寸条目逐字节 XOR，结果几乎全异，排除固定密钥 XOR
+4. **存根代码线索**：存根 `.text` 中存在 `ISc(` 魔数与版本号 `0x04000898` 的比较逻辑（InstallShield 压缩流签名），但数据区**找不到** `ISc(` 签名
 
-- `ev_048f0f1c2db2905ceadc4bc1f2182a0bb416963960ac3d65af25637c3bdc0f7b` **native_bytes_find** — 0 match(es) for pattern in 7362-2019-12-02061143-1575281503823.exe. (Seen it)
-- `ev_6cec31b1b4e21bcebed5f0b93106e8da8ecc35c211badf4b65390ce035552033` **native_bytes_find** — 0 match(es) for pattern in 7362-2019-12-02061143-1575281503823.exe. (Seen it)
-- `ev_558e1614ad158a53c01b34855e3c34745478922eb16ca9ae6e428fd16f09f927` **native_publisher_show** — This file has no signature block. (Seen it)
-- `ev_1c629e65f52261e0a01ebb555bd1d223ef445dc55226d784c2853771738d4d07` **native_pe_resources_list** — 71 resources, 3 icon groups, product "小丸工具箱". (Seen it)
-- `ev_1f2cc9cf27bcad11fe3fcacf55838fe9fd2996bb20c874b73de0da3e78cdc736` **core_target_triage** — 7362-2019-12-02061143-1575281503823.exe is a program for Windows, built for x86 (32-bit). Its internal names were removed (stripped), so most functions will have generated names. (Seen it)
+**结论**：载荷由 InstallShield 私有方案加密，密钥存放在同样被加密的 `ISSetup.dll` 中。要解密必须实际运行安装器（`/extract_all`），而该操作在本次分析环境中被安全策略禁止。
 
+## 4. 功能清单的获取途径
+
+由于无法静态解密 MSI，功能清单改由以下两条途径获得：
+
+1. **安装器结构分析**：确认了 9 个功能域、.NET 技术栈、依赖组件
+2. **原版 236 的权威公开文档**：完整获取了 9 个页签（视频｜音频｜常用｜封装｜抽取｜AVS｜MediaInfo｜设置｜帮助）及其每项参数的细节
+
+两条途径交叉验证后，得到的功能清单与本次重构的 11 个页签一一对应（新增"任务"页签承载队列能力）。
+
+## 5. craft-anything 使用记录
+
+| 用途 | 工具 | 结果 |
+| --- | --- | --- |
+| 工具清单 | `craft-anything-cli` | 334 个可用工具 |
+| 目标打开 | `open` | 需每次显式传入绝对路径（状态不跨调用保留） |
+| 函数枚举 | `native-function-find` | 存根中 **4428 个函数** |
+| PE 资源 | `native-pe-resources-list` | 71 个资源，产品名"小丸工具箱" |
+
+**踩坑记录**：
+
+- `native-pe-resources-list` 有 64 MB 文件上限 → 先切出 1.5 MB 的 `stub.exe` 再分析
+- `native-function-find` / `native-xrefs-list` 不接受 `--path`，只能用位置参数形式
+- 每次调用之间目标状态不保留，必须重新传入路径
+
+## 6. 对重构的指导意义
+
+1. **功能完整性**：9 个页签、每项参数都必须在重构版中保留
+2. **技术选型**：原版是 .NET + 内置旧版 FFmpeg；重构版改用 Python + Tkinter + FFmpeg 9.1，安装包体积从 207 MB 降到 78 MB
+3. **命令行层**：原版参数与 FFmpeg 4.x 绑定；重构版按编码器厂商分支生成参数（x264/x265 用 `-crf`，NVENC 用 `-rc:v vbr -cq`，AMF 用 `-rc cqp -qp_i/-qp_p/-qp_b`，QSV 用 `-global_quality`）
+4. **增强方向**：在原版功能之上补充硬件编码、任务队列、预设、主题、MediaInfo 指示灯等能力

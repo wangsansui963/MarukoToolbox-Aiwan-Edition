@@ -1,36 +1,26 @@
-﻿__pycache__/
+# Python
+__pycache__/
 *.py[cod]
-*$py.class
-
-# Virtual environments
+*.egg-info/
 .venv/
 venv/
-env/
-ENV/
 
-# Build artifacts
+# 内置 FFmpeg（体积过大，不入库；安装包内已包含）
+bin/*.exe
+bin/*.dll
+
+# 打包产物
 build/
 dist/
+release/
 *.spec.bak
 
-# Runtime output
-output/
-data/app_settings.json
-
-# Logs and crash dumps
-*.log
-crash.log
-
-# Test and tool caches
+# 测试产物
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
 .coverage
-.coverage.*
-htmlcov/
 
-# IDE / OS files
+# 编辑器
 .vscode/
 .idea/
-Thumbs.db
-Desktop.ini
+*.swp
+.DS_Store

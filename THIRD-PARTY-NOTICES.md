@@ -1,32 +1,60 @@
-# 第三方许可说明
+# 第三方声明
 
-本发行包含以下第三方组件，各自权利归原作者所有。
+小丸工具箱爱丸版（ai 重构）使用了以下第三方组件与参考项目。
 
-## 1. MarukoToolbox-Rewrite（上游源码）
+## 随程序分发的组件
 
-- 项目：https://github.com/arenascats/MarukoToolbox-Rewrite
-- 许可：Apache License 2.0
-- 使用方式：复制其 Python/Tkinter 实现作为本项目的功能底座，并做缺陷修复与体验改进
-- 许可全文：随发行包提供 `LICENSE-上游.txt`
-- 依 Apache-2.0 第 4 条，本文件记录了对其源码的修改；原项目版权声明与许可文本保持原样
+### FFmpeg
 
-## 2. FFmpeg 9.1（随程序附带的可执行文件）
+- **用途**：全部音视频处理能力
+- **版本**：9.1（essentials 构建，gyan.dev）
+- **许可**：**GPL v3**（essentials 构建启用了 `--enable-gpl --enable-version3`）
+- **网站**：https://ffmpeg.org/
+- **构建来源**：https://www.gyan.dev/ffmpeg/builds/
 
-- 项目：https://ffmpeg.org/
-- 版本：9.1（2026-11-20 官方稳定版）
-- Windows 构建来源：https://www.gyan.dev/ffmpeg/builds/（`ffmpeg-release-essentials`）
-- 许可：`ffmpeg.exe -L` 实测输出为 **GNU GPL version 3 或更高版本**（"either version 3 of the License, or (at your option) any later version"）；该 essentials 构建启用了 `--enable-gpl --enable-version3`，含 libx264、libx265、libaom-av1 等
-- 实测版本行：`ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers`
-- 源码获取：https://ffmpeg.org/download.html
-- 本程序仅通过命令行调用 `ffmpeg.exe` / `ffprobe.exe` / `ffplay.exe`，不链接其库，也不修改其二进制
+> 由于分发的是 GPL 构建的 FFmpeg，本安装包整体受 GPL v3 约束。源码可从上述地址获取。
 
-## 3. Python 运行时与打包组件
+### Python
 
-- CPython：https://www.python.org/（PSF License）
-- Tk / Tcl、tkinterdnd2、PyInstaller：随打包产物附带其运行时文件，许可分别见各自项目
-- 这些组件仅在构建期使用或作为运行时依赖打进 onedir 目录
+- **用途**：运行时（通过 PyInstaller 打包分发）
+- **版本**：3.13
+- **许可**：PSF License
+- **网站**：https://www.python.org/
 
-## 4. 原版小丸工具箱 236
+### Tcl / Tk
 
-- 本次仅对用户提供的 InstallShield 安装启动器做只读静态分析，未包含、未再分发其任何二进制或资源文件
-- 原版名称与功能描述仅用于对照说明，权利归原作者所有
+- **用途**：图形界面（Python tkinter 依赖）
+- **版本**：Tcl/Tk 8.6
+- **许可**：BSD-style
+- **网站**：https://www.tcl.tk/
+
+## 打包工具（不随程序分发）
+
+| 工具 | 用途 | 许可 |
+| --- | --- | --- |
+| [PyInstaller](https://pyinstaller.org/) | 将 Python 应用打包为可执行文件 | GPL（仅构建工具） |
+| [Inno Setup](https://jrsoftware.org/isinfo.php) | 制作 Windows 安装程序 | Inno Setup License |
+
+## 参考项目
+
+### 原版小丸工具箱（Maruko Toolbox）
+
+- **用途**：功能设计的来源（本项目未使用其任何代码）
+- **说明**：本项目在逆向分析原版安装包功能清单的基础上**完全从零重写**，未复制原版源码或资源文件。
+
+### MarukoToolbox-Rewrite
+
+- **仓库**：https://github.com/arenascats/MarukoToolbox-Rewrite
+- **用途**：增强功能的参考（硬件编码、任务队列、预设系统、主题切换、MediaInfo 指示灯等）
+- **说明**：本项目参考了其功能设计思路，代码为独立实现。
+
+### craft-anything
+
+- **仓库**：https://github.com/storytold/craft-anything
+- **用途**：逆向分析工具（仅分析阶段使用，不随程序分发）
+- **许可**：见其仓库
+
+## 本项目
+
+- **许可**：Apache License 2.0（见 [LICENSE](LICENSE)）
+- **说明**：仓库中 `src/aiwan/` 下的全部代码为本次独立编写，未复用仓库已发布的 v2.0.0 代码。

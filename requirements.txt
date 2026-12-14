@@ -1,0 +1,4 @@
+# 运行时无第三方依赖：仅使用 Python 标准库（tkinter / json / subprocess / threading）
+# 以下为开发与打包所需工具
+pyinstaller>=6.0
+pillow>=10.0
