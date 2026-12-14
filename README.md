@@ -28,9 +28,19 @@
 
 ## 快速开始
 
-### 方式一：直接用发行版
+### 方式一：直接下载发行版（推荐）
 
-本仓库**不存放 245 MB 的二进制发行包**（含 FFmpeg 可执行文件）。请按下述方式从源码构建，或使用本地已构建好的 `dist/小丸工具箱爱丸版（ai重构）/` 目录，双击其中的 `小丸工具箱爱丸版（ai重构）.exe`。
+到 **[Releases 页面](https://github.com/wangsansui963/MarukoToolbox-Aiwan-Edition/releases/latest)** 下载最新版本：
+
+| 文件 | 说明 |
+| --- | --- |
+| `MarukoToolbox-Aiwan-Edition-v2.0-win64.zip` | Windows 自带解压即可，无需安装 7-Zip |
+| `MarukoToolbox-Aiwan-Edition-v2.0-win64.7z` | 体积更小，需 7-Zip 或同类工具 |
+| `SHA256SUMS.txt` | 两个包的 SHA-256 校验值 |
+
+解压到任意可写目录，双击 `小丸工具箱爱丸版（ai重构）.exe` 即可运行；目录内已附带 FFmpeg 9.1 的 `ffmpeg.exe` / `ffprobe.exe`。
+
+仓库源码中**不存放 245 MB 的二进制发行包**，请从 Releases 下载，或按下面方式自行构建。
 
 ### 方式二：从源码运行
 
@@ -64,12 +74,14 @@ set MARUKO_FFMPEG=C:\path\to\ffmpeg.exe   # 可选：指定被测 FFmpeg
 ```
 README.md                      本文件
 build_release.py               一键构建 + 发行包内 FFmpeg 复验
+publish_to_github.py           推送源码与文档到仓库
+release_to_github.py           创建 Release 并上传下载包
 tests/smoke_test.py            28 项自动化烟雾测试
-docs/                          使用说明、功能对照与验证报告、逆向调查报告、第三方许可
+docs/                          使用说明、功能对照与验证报告、逆向调查报告、第三方许可、Release 说明
 src/MarukoToolbox-Plus/        改进版源码（Python + Tkinter）与 PyInstaller spec
 ```
 
-FFmpeg 可执行文件（`ffmpeg.exe` 110 MB / `ffprobe.exe` 110 MB）与 245 MB 的构建产物不随源码仓库分发；spec 已做兼容处理，图标等小型素材缺失时仍可正常打包。
+FFmpeg 可执行文件（`ffmpeg.exe` 110 MB / `ffprobe.exe` 110 MB）与 245 MB 的构建产物不随源码仓库分发，而是作为 **Release 资产**提供下载；spec 已做兼容处理，图标等小型素材缺失时仍可正常打包。
 
 ## 验证结果
 
